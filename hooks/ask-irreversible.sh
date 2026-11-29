@@ -12,6 +12,12 @@
 #       that deploy, promote, roll back or change env vars, domains, DNS or the firewall, and the
 #       Gmail tools that send or trash.
 #
+# Auto mode: there an "ask" never reaches the owner and the call just runs (seen in a claude.ai/code
+# cloud session, 2026-11-28). So when the session's permission_mode is "auto" (or "dontAsk") the
+# guard answers "deny" instead, which is enforced, with a reason telling the session to hand the
+# action to the owner. One exception: a plain `git push` of a branch other than main/master, with
+# no force or delete, is allowed in auto mode, because that is how a cloud session delivers work.
+#
 # User-level hook: install.sh puts it in ~/.claude/hooks and registers it in ~/.claude/settings.json
 # for every project, local and cloud. Generic rules only: a project adds its own patterns in a repo
 # hook (.claude/hooks). Where both run, a call may ask twice.
@@ -24,10 +30,54 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 0
 fi
 tool=$(printf '%s' "$input" | jq -r '.tool_name // ""')
+mode=$(printf '%s' "$input" | jq -r '.permission_mode // ""')
+cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
+
+auto_mode() { [ "$mode" = auto ] || [ "$mode" = dontAsk ]; }
 
 ask() {
-  jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
+  if auto_mode; then
+    jq -n --arg r "$1: bloqueado en modo auto, donde no puedo pedirte aprobación. Pide al usuario que lo haga él o que abra la sesión en modo default." \
+      '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
+  else
+    jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
+  fi
   exit 0
+}
+
+# True when a `git push` command only pushes a branch other than main/master, without force,
+# delete or mirror. Used only in auto mode; anything it cannot read counts as unsafe.
+safe_branch_push() {
+  local seg rest tok remote_seen=0 refspecs=() dst current
+  seg=$(printf '%s' "$1" | grep -Eo "git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]][^;&|]*)?" | head -1)
+  [ -n "$seg" ] || return 1
+  # Only one push per command, so the check below covers everything it pushes.
+  [ "$(printf '%s' "$1" | grep -Eo "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)" | wc -l | tr -d ' ')" = 1 ] || return 1
+  rest=${seg#*push}
+  for tok in $rest; do
+    case "$tok" in
+      -f|--force|--force-with-lease*|--force-if-includes|-d|--delete|--mirror|--all|--prune|+*) return 1 ;;
+      -*) ;;
+      *)
+        if [ $remote_seen = 0 ]; then remote_seen=1; else refspecs+=("$tok"); fi
+        ;;
+    esac
+  done
+  if [ ${#refspecs[@]} -eq 0 ]; then
+    current=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 1
+    refspecs=("$current")
+  fi
+  for tok in "${refspecs[@]}"; do
+    case "$tok" in :*) return 1 ;; esac # ":branch" deletes it
+    dst=${tok##*:}
+    [ -n "$dst" ] || return 1
+    dst=${dst#refs/heads/}
+    case "$dst" in
+      main|master|HEAD) [ "$dst" = HEAD ] && dst=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null)
+        case "$dst" in main|master|"") return 1 ;; esac ;;
+    esac
+  done
+  return 0
 }
 
 # MCP tools are matched by the action after the last "__", not by server prefix: the local stdio
@@ -67,7 +117,11 @@ cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
 B='(^|[;&|(`[:space:]])'
 
 if printf '%s' "$cmd" | grep -Eq "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)"; then
-  ask "git push"
+  if auto_mode && safe_branch_push "$cmd"; then
+    : # auto mode: a plain push of a feature branch is how a cloud session delivers work
+  else
+    ask "git push"
+  fi
 fi
 if printf '%s' "$cmd" | grep -Eq "${B}gh[[:space:]]+pr[[:space:]]+merge([[:space:]]|$)"; then
   ask "gh pr merge"

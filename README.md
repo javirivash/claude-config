@@ -6,7 +6,7 @@ claude.ai/code cloud sessions:
 | File | What it does |
 | --- | --- |
 | `CLAUDE.md` | Working rules for every session: language, questions, order of work, git and PRs, code review before every push. A project's own CLAUDE.md adds domain rules and wins where they disagree. |
-| `hooks/ask-irreversible.sh` | PreToolUse guard. Asks for one click before pushes, merges, `gh api` writes, destructive git and `rm -rf`, Stripe `--live`, and MCP actions that write to production (Supabase, Sentry, GitHub, Vercel, Gmail). Silent for everything else. Asks for every call if `jq` is missing. |
+| `hooks/ask-irreversible.sh` | PreToolUse guard. Asks for one click before pushes, merges, `gh api` writes, destructive git and `rm -rf`, Stripe `--live`, and MCP actions that write to production (Supabase, Sentry, GitHub, Vercel, Gmail). Silent for everything else. Asks for every call if `jq` is missing. In auto mode, where an «ask» never reaches you, it answers «deny» instead, except a plain `git push` of a branch other than main/master. |
 | `skills/issue/` | `/issue`: turns a short change request into scoped GitHub issues. A repo's own `.claude/skills/issue` takes over when present. |
 | `install.sh` | Installs the above into `~/.claude` and registers the hook in `~/.claude/settings.json`, and also in `~/.claude/launcher-settings.json` when it exists (cloud sessions keep their hooks there). |
 
