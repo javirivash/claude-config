@@ -51,21 +51,33 @@ for skill in "$repo"/skills/*/; do
   place "skills/$name" "$dest/skills/$name"
 done
 
-# Register the hook once. An existing entry that already runs ask-irreversible.sh (with any path)
-# is left alone.
-settings="$dest/settings.json"
-[ -f "$settings" ] || echo '{}' > "$settings"
-if jq -e '[.hooks.PreToolUse[]?.hooks[]?.command | select(test("ask-irreversible\\.sh"))] | length > 0' "$settings" >/dev/null; then
-  echo "hook already registered in $settings"
-else
+# Register the hook once per settings file. An existing entry that already runs
+# ask-irreversible.sh (with any path) is left alone.
+register() { # register <settings file>
+  local file="$1" tmp
+  if jq -e '[.hooks.PreToolUse[]?.hooks[]?.command | select(test("ask-irreversible\\.sh"))] | length > 0' "$file" >/dev/null; then
+    echo "hook already registered in $file"
+    return
+  fi
   tmp="$(mktemp)"
   jq --arg cmd "$dest/hooks/ask-irreversible.sh" '
     .hooks.PreToolUse = ((.hooks.PreToolUse // []) + [{
       matcher: "Bash|mcp__.*",
       hooks: [{ type: "command", command: $cmd, timeout: 10 }]
-    }])' "$settings" > "$tmp"
-  mv "$tmp" "$settings"
-  echo "hook registered in $settings"
+    }])' "$file" > "$tmp"
+  cat "$tmp" > "$file" # keep the file's own permissions
+  rm -f "$tmp"
+  echo "hook registered in $file"
+}
+
+settings="$dest/settings.json"
+[ -f "$settings" ] || echo '{}' > "$settings"
+register "$settings"
+
+# Cloud sessions (claude.ai/code) keep their hooks in launcher-settings.json and have no
+# settings.json of their own, so register the hook there too when that file exists.
+if [ -f "$dest/launcher-settings.json" ]; then
+  register "$dest/launcher-settings.json"
 fi
 
 echo "claude-config installed ($mode) into $dest"

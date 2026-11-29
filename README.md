@@ -8,7 +8,7 @@ claude.ai/code cloud sessions:
 | `CLAUDE.md` | Working rules for every session: language, questions, order of work, git and PRs, code review before every push. A project's own CLAUDE.md adds domain rules and wins where they disagree. |
 | `hooks/ask-irreversible.sh` | PreToolUse guard. Asks for one click before pushes, merges, `gh api` writes, destructive git and `rm -rf`, Stripe `--live`, and MCP actions that write to production (Supabase, Sentry, GitHub, Vercel, Gmail). Silent for everything else. Asks for every call if `jq` is missing. |
 | `skills/issue/` | `/issue`: turns a short change request into scoped GitHub issues. A repo's own `.claude/skills/issue` takes over when present. |
-| `install.sh` | Installs the above into `~/.claude` and registers the hook in `~/.claude/settings.json`. |
+| `install.sh` | Installs the above into `~/.claude` and registers the hook in `~/.claude/settings.json`, and also in `~/.claude/launcher-settings.json` when it exists (cloud sessions keep their hooks there). |
 
 ## Local machine
 
@@ -39,8 +39,10 @@ Open a session in that environment and send:
 > 2) is `/issue` in your skills list?; 3) run `git push --dry-run` and tell me whether a hook asked
 > for approval before it ran; 4) print `cat ~/.claude/settings.json` and `ls ~/.claude`.
 
-All four should succeed. If (3) runs without asking, the platform does not read
-`~/.claude/settings.json`; keep a copy of the hook in each repo's `.claude/hooks` instead.
+All four should succeed, and `/tmp/claude-config` should exist. The setup script runs only when a
+session starts: a session opened before the script was added proves nothing. If (3) runs without
+asking even though the hook is in `launcher-settings.json`, the setup script probably ran before the
+platform wrote that file; keep a copy of the hook in each repo's `.claude/hooks` instead.
 
 ## Limits
 
