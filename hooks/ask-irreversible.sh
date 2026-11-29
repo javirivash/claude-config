@@ -1,0 +1,111 @@
+#!/bin/bash
+# PreToolUse guard: answer "ask" (one-click approval) for irreversible or production actions,
+# so the session can run in bypassPermissions without prompting for anything else.
+# Silent (exit 0, no output) for everything else: the normal permission flow continues.
+#
+# Bash: git push · gh pr merge · gh api writes (explicit -X/--method POST|PUT|PATCH|DELETE, or
+#       --input/-f/-F/--field/--raw-field without an explicit GET, which gh sends as POST) ·
+#       supabase db reset|push · rm -rf · git reset --hard · git clean -f · git branch -D ·
+#       stripe CLI with --live · writes to sentry.io (any non-GET method, or a body)
+# MCP:  on any server, matched by the action name: the Supabase tools that write or cost, the
+#       Sentry tools that write, the GitHub tools that push, merge or open a PR, the Vercel tools
+#       that deploy, promote, roll back or change env vars, domains, DNS or the firewall, and the
+#       Gmail tools that send or trash.
+#
+# User-level hook: install.sh puts it in ~/.claude/hooks and registers it in ~/.claude/settings.json
+# for every project, local and cloud. Generic rules only: a project adds its own patterns in a repo
+# hook (.claude/hooks). Where both run, a call may ask twice.
+
+input=$(cat)
+
+# Fail closed: without jq the guard cannot read the call, so it asks for every one it is shown.
+if ! command -v jq >/dev/null 2>&1; then
+  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Guardia sin jq: no puede leer la llamada"}}'
+  exit 0
+fi
+tool=$(printf '%s' "$input" | jq -r '.tool_name // ""')
+
+ask() {
+  jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
+  exit 0
+}
+
+# MCP tools are matched by the action after the last "__", not by server prefix: the local stdio
+# server is `mcp__supabase__*`, but the claude.ai Supabase connector (the only one in cloud
+# sessions) carries another prefix. A same-named action on another server (Vercel's
+# create_project) asks too, which is the safe side.
+case "$tool" in
+  Bash) ;;
+  mcp__*)
+    case "${tool##*__}" in
+      apply_migration|execute_sql|deploy_edge_function|run_notebook|delete_notebook|\
+      create_branch|delete_branch|merge_branch|reset_branch|rebase_branch|\
+      create_project|pause_project|restore_project|confirm_cost|\
+      update_issue|add_issue_note|link_issue|unlink_issue|update_project|\
+      create_alert_rule|update_alert_rule|delete_alert_rule|\
+      create_monitor|create_metric_monitor|create_uptime_monitor|\
+      update_metric_monitor|update_uptime_monitor|delete_metric_monitor|delete_uptime_monitor|\
+      delete_monitor_environment|create_dsn|update_dsn|create_team|\
+      add_team_to_project|remove_team_from_project|\
+      merge_pull_request|push_files|create_or_update_file|delete_file|create_pull_request|\
+      create_deployment|cancel_deployment|request_promote|request_rollback|assign_alias|\
+      start_rolling_release|approve_rolling_release_stage|complete_rolling_release|\
+      create_project_env|edit_project_env|add_project_domain|verify_project_domain|\
+      buy_domain|create_or_transfer_domain|create_record|update_record|replace_domain_dns_records|\
+      put_firewall_config|update_firewall_config|update_attack_challenge_mode|unpause_project|\
+      send_message|reply|forward|trash_message|trash_thread)
+        ask "Producción (MCP): ${tool##*__}"
+        ;;
+    esac
+    exit 0
+    ;;
+  *) exit 0 ;;
+esac
+
+cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
+# A command boundary: start, or after ; & | ( newline, `, $( — so "legit push" in a string is unlikely to match.
+B='(^|[;&|(`[:space:]])'
+
+if printf '%s' "$cmd" | grep -Eq "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)"; then
+  ask "git push"
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}gh[[:space:]]+pr[[:space:]]+merge([[:space:]]|$)"; then
+  ask "gh pr merge"
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}gh[[:space:]]+api([[:space:]]|$)"; then
+  api=$(printf '%s' "$cmd" | grep -Eo "gh[[:space:]]+api[^;&|]*")
+  method=$(printf '%s' "$api" | grep -Eio -- "(-X[[:space:]]*|--method[=[:space:]]+)['\"]?(GET|POST|PUT|PATCH|DELETE)" | grep -Eio "GET|POST|PUT|PATCH|DELETE" | tail -1 | tr '[:lower:]' '[:upper:]')
+  if [ -n "$method" ] && [ "$method" != "GET" ]; then
+    ask "gh api $method"
+  fi
+  if [ -z "$method" ] && printf '%s' "$api" | grep -Eq -- "[[:space:]](--input|-f|-F|--field|--raw-field)([=[:space:]]|$)"; then
+    ask "gh api POST (lleva cuerpo: --input/-f/-F)"
+  fi
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}supabase[[:space:]]+([^;&|]*[[:space:]])?db[[:space:]]+(reset|push)([[:space:]]|$)"; then
+  ask "supabase db $(printf '%s' "$cmd" | grep -Eo 'db[[:space:]]+(reset|push)' | head -1 | awk '{print $2}')"
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}rm[[:space:]]+([^;&|]*[[:space:]])?(-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*[rR][a-zA-Z]*)([[:space:]]|$)" \
+   || printf '%s' "$cmd" | grep -Eq "${B}rm[[:space:]]+[^;&|]*(-[rR]|--recursive)[[:space:]][^;&|]*(-f|--force)([[:space:]]|$)" \
+   || printf '%s' "$cmd" | grep -Eq "${B}rm[[:space:]]+[^;&|]*(-f|--force)[[:space:]][^;&|]*(-[rR]|--recursive)([[:space:]]|$)"; then
+  ask "rm -rf"
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+reset[[:space:]]+([^;&|]*[[:space:]])?--hard([[:space:]]|$)"; then
+  ask "git reset --hard"
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+clean[[:space:]]+([^;&|]*[[:space:]])?(-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$)"; then
+  ask "git clean -f"
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+branch[[:space:]]+([^;&|]*[[:space:]])?(-D|--delete[[:space:]]+(--force|-f)|(--force|-f)[[:space:]]+(--delete|-d))([[:space:]]|$)"; then
+  ask "git branch -D"
+fi
+if printf '%s' "$cmd" | grep -Eq "${B}stripe[[:space:]][^;&|]*--live([[:space:]=]|$)"; then
+  ask "stripe --live (modo real)"
+fi
+if printf '%s' "$cmd" | grep -Eq "sentry\.io"; then
+  if printf '%s' "$cmd" | grep -Eio -- "(-X[[:space:]]*|--request[=[:space:]]+)['\"]?(POST|PUT|PATCH|DELETE)" >/dev/null \
+     || printf '%s' "$cmd" | grep -Eq -- "[[:space:]](-d|--data[a-z-]*|--json|-F|--form)([=[:space:]]|$)"; then
+    ask "Sentry: escritura (resolver/ignorar/borrar un issue)"
+  fi
+fi
+exit 0
