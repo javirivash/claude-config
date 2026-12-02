@@ -46,17 +46,23 @@ ask() {
 }
 
 # True when a `git push` command only pushes a branch other than main/master, without force,
-# delete or mirror. Used only in auto mode; anything it cannot read counts as unsafe.
+# delete or mirror. Used only in auto mode; anything it cannot read counts as unsafe. On false,
+# push_why says which rule fired, for the deny message.
+push_why=""
+unsafe() { push_why=$1; return 1; }
 safe_branch_push() {
   local seg rest tok remote_seen=0 refspecs=() dst current
   seg=$(printf '%s' "$1" | grep -Eo "git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]][^;&|]*)?" | head -1)
-  [ -n "$seg" ] || return 1
+  [ -n "$seg" ] || { unsafe "no pude leer el comando"; return 1; }
   # Only one push per command, so the check below covers everything it pushes.
-  [ "$(printf '%s' "$1" | grep -Eo "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)" | wc -l | tr -d ' ')" = 1 ] || return 1
+  [ "$(printf '%s' "$1" | grep -Eo "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)" | wc -l | tr -d ' ')" = 1 ] \
+    || { unsafe "más de un push en el comando"; return 1; }
   rest=${seg#*push}
   for tok in $rest; do
     case "$tok" in
-      -f|--force|--force-with-lease*|--force-if-includes|-d|--delete|--mirror|--all|--prune|+*) return 1 ;;
+      -f|--force|--force-with-lease*|--force-if-includes|+*) unsafe "push forzado: $tok"; return 1 ;;
+      -d|--delete) unsafe "borra una rama remota: $tok"; return 1 ;;
+      --mirror|--all|--prune) unsafe "afecta varias ramas a la vez: $tok"; return 1 ;;
       -*) ;;
       *)
         if [ $remote_seen = 0 ]; then remote_seen=1; else refspecs+=("$tok"); fi
@@ -64,17 +70,20 @@ safe_branch_push() {
     esac
   done
   if [ ${#refspecs[@]} -eq 0 ]; then
-    current=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null) || return 1
+    current=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null) || { unsafe "no pude leer la rama actual"; return 1; }
     refspecs=("$current")
   fi
   for tok in "${refspecs[@]}"; do
-    case "$tok" in :*) return 1 ;; esac # ":branch" deletes it
+    case "$tok" in :*) unsafe "borra una rama remota: $tok"; return 1 ;; esac # ":branch" deletes it
     dst=${tok##*:}
-    [ -n "$dst" ] || return 1
+    [ -n "$dst" ] || { unsafe "destino vacío: $tok"; return 1; }
     dst=${dst#refs/heads/}
     case "$dst" in
       main|master|HEAD) [ "$dst" = HEAD ] && dst=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null)
-        case "$dst" in main|master|"") return 1 ;; esac ;;
+        case "$dst" in
+          main|master) unsafe "push a $dst"; return 1 ;;
+          "") unsafe "no pude leer la rama actual"; return 1 ;;
+        esac ;;
     esac
   done
   return 0
@@ -120,7 +129,7 @@ if printf '%s' "$cmd" | grep -Eq "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space
   if auto_mode && safe_branch_push "$cmd"; then
     : # auto mode: a plain push of a feature branch is how a cloud session delivers work
   else
-    ask "git push"
+    ask "git push${push_why:+ ($push_why)}"
   fi
 fi
 if printf '%s' "$cmd" | grep -Eq "${B}gh[[:space:]]+pr[[:space:]]+merge([[:space:]]|$)"; then
