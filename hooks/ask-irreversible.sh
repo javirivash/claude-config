@@ -49,26 +49,39 @@ ask() {
 # delete or mirror. Used only in auto mode; anything it cannot read counts as unsafe. On false,
 # push_why says which rule fired, for the deny message.
 push_why=""
-unsafe() { push_why=$1; return 1; }
+unsafe() { push_why=$1; set +f; return 1; }
 safe_branch_push() {
-  local seg rest tok remote_seen=0 refspecs=() dst current
+  local seg rest tok remote_seen=0 skip=0 refspecs=() dst current
   seg=$(printf '%s' "$1" | grep -Eo "git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]][^;&|]*)?" | head -1)
   [ -n "$seg" ] || { unsafe "no pude leer el comando"; return 1; }
   # Only one push per command, so the check below covers everything it pushes.
   [ "$(printf '%s' "$1" | grep -Eo "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)" | wc -l | tr -d ' ')" = 1 ] \
     || { unsafe "más de un push en el comando"; return 1; }
   rest=${seg#*push}
+  set -f # split $rest into words without expanding globs
   for tok in $rest; do
+    # The value of an option given as a separate word (`-o ci.skip`) is neither remote nor refspec.
+    if [ $skip = 1 ]; then skip=0; continue; fi
     case "$tok" in
-      -f|--force|--force-with-lease*|--force-if-includes|+*) unsafe "push forzado: $tok"; return 1 ;;
-      -d|--delete) unsafe "borra una rama remota: $tok"; return 1 ;;
+      --force|--force-with-lease*|--force-if-includes|+*) unsafe "push forzado: $tok"; return 1 ;;
+      --delete) unsafe "borra una rama remota: $tok"; return 1 ;;
       --mirror|--all|--prune) unsafe "afecta varias ramas a la vez: $tok"; return 1 ;;
-      -*) ;;
+      --push-option|--repo|--receive-pack|--exec) skip=1 ;;
+      --*) ;;
+      # Short options may be clustered (`-uf`); `o` takes the rest of the word or the next one.
+      -*)
+        case "${tok%%o*}" in
+          *f*) unsafe "push forzado: $tok"; return 1 ;;
+          *d*) unsafe "borra una rama remota: $tok"; return 1 ;;
+        esac
+        case "$tok" in *o) [ "${tok%%o*}o" = "$tok" ] && skip=1 ;; esac
+        ;;
       *)
         if [ $remote_seen = 0 ]; then remote_seen=1; else refspecs+=("$tok"); fi
         ;;
     esac
   done
+  set +f
   if [ ${#refspecs[@]} -eq 0 ]; then
     current=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null) || { unsafe "no pude leer la rama actual"; return 1; }
     refspecs=("$current")
