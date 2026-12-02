@@ -62,6 +62,11 @@ CLAUDE.md or AGENTS.md adds its domain rules and wins where the two disagree.
 pushes, merges, `gh api` writes, destructive git and `rm -rf`, Stripe `--live`, and MCP actions
 that write to production. When it asks, say what the action does; never route around it.
 
+In auto mode an ask never reaches me, so the hook **denies** those actions instead. The one
+exception is a plain push of a feature branch (no force, no delete, not `main`/`master`), which
+it allows. When it denies, say what the action does and ask me to run it myself or to switch the
+session to default mode.
+
 ## Where this lives
 
 This file, the guard hook and the user-level skills come from the `claude-config` repo
