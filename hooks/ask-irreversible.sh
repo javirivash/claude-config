@@ -58,6 +58,8 @@ safe_branch_push() {
   [ "$(printf '%s' "$1" | grep -Eo "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)" | wc -l | tr -d ' ')" = 1 ] \
     || { unsafe "más de un push en el comando"; return 1; }
   rest=${seg#*push}
+  # Word splitting below ignores quotes, so a quoted argument could shift remote and refspec.
+  case "$rest" in *[\'\"]*) unsafe "argumentos entre comillas, no los puedo leer"; return 1 ;; esac
   set -f # split $rest into words without expanding globs
   for tok in $rest; do
     # The value of an option given as a separate word (`-o ci.skip`) is neither remote nor refspec.
