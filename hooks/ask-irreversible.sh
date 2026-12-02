@@ -58,8 +58,12 @@ safe_branch_push() {
   [ "$(printf '%s' "$1" | grep -Eo "${B}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$)" | wc -l | tr -d ' ')" = 1 ] \
     || { unsafe "más de un push en el comando"; return 1; }
   rest=${seg#*push}
-  # Word splitting below ignores quotes, so a quoted argument could shift remote and refspec.
-  case "$rest" in *[\'\"]*) unsafe "argumentos entre comillas, no los puedo leer"; return 1 ;; esac
+  # The words are read literally: quotes would shift remote and refspec, and a variable or a
+  # command substitution could expand to main. Either one makes the push unreadable.
+  case "$rest" in
+    *[\'\"]*) unsafe "argumentos entre comillas, no los puedo leer"; return 1 ;;
+    *[\$\`]*) unsafe "variable o sustitución de comando, no la puedo leer"; return 1 ;;
+  esac
   set -f # split $rest into words without expanding globs
   for tok in $rest; do
     # The value of an option given as a separate word (`-o ci.skip`) is neither remote nor refspec.
@@ -84,7 +88,14 @@ safe_branch_push() {
     esac
   done
   set +f
+  # The current branch is read in the session's cwd; after a `cd` or with `git -C` the push runs
+  # in another repo, so a destination that depends on it cannot be checked.
+  local elsewhere=0
+  if printf '%s' "$1" | grep -Eq "${B}(cd|pushd)([[:space:]]|$)" || printf '%s' "$seg" | grep -Eq "git[[:space:]]+([^[:space:]]+[[:space:]]+)*-C[[:space:]]"; then
+    elsewhere=1
+  fi
   if [ ${#refspecs[@]} -eq 0 ]; then
+    [ $elsewhere = 0 ] || { unsafe "push de la rama actual en otro directorio"; return 1; }
     current=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null) || { unsafe "no pude leer la rama actual"; return 1; }
     refspecs=("$current")
   fi
@@ -94,7 +105,11 @@ safe_branch_push() {
     [ -n "$dst" ] || { unsafe "destino vacío: $tok"; return 1; }
     dst=${dst#refs/heads/}
     case "$dst" in
-      main|master|HEAD) [ "$dst" = HEAD ] && dst=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null)
+      main|master|HEAD)
+        if [ "$dst" = HEAD ]; then
+          [ $elsewhere = 0 ] || { unsafe "push de HEAD en otro directorio"; return 1; }
+          dst=$(git -C "${cwd:-.}" rev-parse --abbrev-ref HEAD 2>/dev/null)
+        fi
         case "$dst" in
           main|master) unsafe "push a $dst"; return 1 ;;
           "") unsafe "no pude leer la rama actual"; return 1 ;;
