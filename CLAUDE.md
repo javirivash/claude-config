@@ -62,11 +62,11 @@ CLAUDE.md or AGENTS.md adds its domain rules and wins where the two disagree.
 pushes, merges, `gh api` writes, destructive git and `rm -rf`, Stripe `--live`, and MCP actions
 that write to production. When it asks, say what the action does; never route around it.
 
-In auto (or «Don't ask») mode an ask never reaches me, so the hook **denies** those actions
-instead. The one exception is a plain push of a feature branch (no force, no delete, not
-`main`/`master`), which it allows. When it denies, say what the action does and ask me to run it
-myself or to switch the session to a mode that asks: default mode locally, «Accept edits» in the
-cloud, whose mode picker offers no default.
+In auto mode an ask never reaches me, so the hook **denies** those actions instead. The one
+exception is a plain push of a feature branch (no force, no delete, not `main`/`master`), which
+it allows. When it denies, say what the action does and ask me to run it myself or to switch the
+session to a mode that asks: default mode locally, «Accept edits» in the cloud, whose mode picker
+offers no default.
 
 ## Where this lives
 
