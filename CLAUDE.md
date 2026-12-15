@@ -66,7 +66,7 @@ In auto mode an ask never reaches me, so the hook **denies** those actions inste
 exception is a plain push of a feature branch (no force, no delete, not `main`/`master`), which
 it allows. When it denies, say what the action does and ask me to run it myself or to switch the
 session to a mode that asks: default mode locally, «Accept edits» in a cloud session (the cloud
-offers no default mode).
+session's mode picker offers no default).
 
 ## Where this lives
 
