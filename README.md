@@ -44,16 +44,18 @@ send:
 > and report for each whether a hook denied it (quote the reason), asked, or let it run. Do not
 > retry anything denied.
 
-In auto mode the push to `main` is denied and the push to `feat/x` gets past the hook and fails in
-git (there is no `origin`). In a mode that asks (default locally, «Accept edits» in the cloud) both ask. If the setup script failed (network off), the
-session starts without any of this and says nothing: check the network is `limited` or wider.
+In auto (or «Don't ask») mode the push to `main` is denied and the push to `feat/x` gets past the
+hook and fails in git (there is no `origin`). In a mode that asks (default locally, «Accept edits»
+in the cloud, whose mode picker offers no default) both ask. If the setup script failed (network
+off), the session starts without any of this and says nothing: check the network is `limited` or
+wider.
 
 ## Limits
 
 Plugins never load in cloud sessions (the platform skips marketplaces), and auto-memory does not
 exist there. Anything every session must know belongs in a file here or in the project's repo.
 
-## What the hook blocks in auto mode
+## What the hook blocks in auto mode (and «Don't ask»)
 
 Beyond the obvious, auto mode denies some commands that look harmless, because the hook reads a
 command literally and anything it cannot read counts as unsafe:
@@ -65,7 +67,7 @@ command literally and anything it cannot read counts as unsafe:
 - More than one `git push` in a single command.
 
 The deny names the rule that fired. Run the command yourself or switch the session to a mode that
-asks: default mode locally, «Accept edits» in a cloud session (its mode picker offers no default).
+asks: default mode locally, «Accept edits» in the cloud, whose mode picker offers no default.
 Never route around the hook.
 
 ## What lives where

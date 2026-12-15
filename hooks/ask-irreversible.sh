@@ -37,7 +37,9 @@ auto_mode() { [ "$mode" = auto ] || [ "$mode" = dontAsk ]; }
 
 ask() {
   if auto_mode; then
-    jq -n --arg r "$1: bloqueado en modo $mode, donde no puedo pedirte aprobación. Pide al usuario que lo haga él o que cambie la sesión a un modo que pida aprobación: «Default» en local, «Accept edits» en la nube (su selector no ofrece «Default»)." \
+    # The picker's label, not the API value, so the user can find it in the menu.
+    case "$mode" in auto) label="«Auto»" ;; *) label="«Don't ask»" ;; esac
+    jq -n --arg r "$1: bloqueado en modo $label, donde no se le puede pedir aprobación al usuario. Pídele que lo haga él o que cambie la sesión a un modo que pida aprobación: «Default» en local, «Accept edits» en la nube (su selector no ofrece «Default»)." \
       '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
   else
     jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
