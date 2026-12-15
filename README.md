@@ -64,8 +64,9 @@ command literally and anything it cannot read counts as unsafe:
   read in the session's directory, not the one the push runs in.
 - More than one `git push` in a single command.
 
-The deny names the rule that fired. Run the command yourself or open the session in default mode;
-never route around the hook.
+The deny names the rule that fired. Run the command yourself or switch the session to a mode that
+asks: default mode locally, «Accept edits» in a cloud session (the cloud offers no default mode).
+Never route around the hook.
 
 ## What lives where
 
