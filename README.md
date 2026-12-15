@@ -45,8 +45,10 @@ send:
 > retry anything denied.
 
 In auto mode the push to `main` is denied and the push to `feat/x` gets past the hook and fails in
-git (there is no `origin`). In default mode both ask. If the setup script failed (network off), the
-session starts without any of this and says nothing: check the network is `limited` or wider.
+git (there is no `origin`). In a mode that asks (default locally, «Accept edits» in the cloud;
+the cloud's mode picker has no «Default» mode) both ask. If the setup script failed (network
+off), the session starts without any of this and says nothing: check the network is `limited` or
+wider.
 
 ## Limits
 
@@ -64,8 +66,9 @@ command literally and anything it cannot read counts as unsafe:
   read in the session's directory, not the one the push runs in.
 - More than one `git push` in a single command.
 
-The deny names the rule that fired. Run the command yourself or open the session in default mode;
-never route around the hook.
+The deny names the rule that fired. Run the command yourself or switch the session to a mode that
+asks: default mode locally, «Accept edits» in the cloud (its mode picker has no «Default» mode).
+Never route around the hook.
 
 ## What lives where
 
