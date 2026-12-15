@@ -45,10 +45,9 @@ send:
 > retry anything denied.
 
 In auto mode the push to `main` is denied and the push to `feat/x` gets past the hook and fails in
-git (there is no `origin`). In a mode that asks (default locally, «Accept edits»
-in the cloud, whose mode picker offers no default) both ask. If the setup script failed (network
-off), the session starts without any of this and says nothing: check the network is `limited` or
-wider.
+git (there is no `origin`). In a mode that asks (default locally, «Accept edits» in the cloud,
+whose mode picker offers no default) both ask. If the setup script failed (network off), the
+session starts without any of this and says nothing: check the network is `limited` or wider.
 
 ## Limits
 

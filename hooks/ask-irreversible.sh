@@ -37,7 +37,7 @@ auto_mode() { [ "$mode" = auto ] || [ "$mode" = dontAsk ]; }
 
 ask() {
   if auto_mode; then
-    jq -n --arg r "$1: bloqueado en modo $mode, donde no se le puede pedir aprobación al usuario. Pídele que lo haga él o que cambie la sesión a un modo que pida aprobación: default en local, «Accept edits» en la nube (su selector no ofrece default)." \
+    jq -n --arg r "$1: bloqueado porque la sesión está en un modo que no pide aprobación (auto o dontAsk). Pídele al usuario que lo haga él o que cambie la sesión a un modo que pida aprobación: default en local, «Accept edits» en la nube (su selector no ofrece default)." \
       '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
   else
     jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
