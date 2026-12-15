@@ -52,8 +52,10 @@ wider.
 
 ## Limits
 
-Plugins never load in cloud sessions (the platform skips marketplaces), and auto-memory does not
-exist there. Anything every session must know belongs in a file here or in the project's repo.
+Plugins never load in cloud sessions (the platform skips marketplaces). Auto-memory is per machine
+and does not carry from one cloud session to the next
+([docs](https://code.claude.com/docs/en/memory)): the container is reclaimed. Anything every session
+must know belongs in a file here or in the project's repo.
 
 ## What the hook blocks in auto mode
 
