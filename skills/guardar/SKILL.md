@@ -53,9 +53,10 @@ Saved <YYYY-MM-DD HH:MM> · worktree <path> · session ${CLAUDE_SESSION_ID}
   unfinished in it; if there is none, add one. Leave other sessions' sections as they are.
 - **Take finished sections out.** Asking for this checkpoint is the user's request to remove from the
   status your replaced section, and any section that is finished now, whatever it said when it was
-  saved: its PR is merged, its worktree is clean or gone, no stash or unmerged commit of its branch
-  remains, and no question in it is still open. Save its lessons first (step 2). Remove nothing else,
-  and never a whole memory.
+  saved: its PR is merged, its worktree is clean or gone, its branch has no stash and no commit newer
+  than the PR's head (`headRefOid`; after a squash, git lists merged commits as unmerged), and no
+  question in it is still open. Save its lessons first (step 2). Remove nothing else, and never a
+  whole memory.
 - **Nothing unfinished?** If the work is merged, the tree is clean and the next step has an issue,
   leave no section of yours: update `Next`, the description and the date, and stop. Always keep the
   `## In progress` heading, with `None.` under it when it is empty: `/seguir` tells the format by it.
