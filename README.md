@@ -8,6 +8,8 @@ claude.ai/code cloud sessions:
 | `CLAUDE.md` | Working rules for every session: language, questions, order of work, git and PRs, code review before every push. A project's own CLAUDE.md adds domain rules and wins where they disagree. |
 | `hooks/ask-irreversible.sh` | PreToolUse guard. Asks for one click before pushes, merges, `gh api` writes, destructive git and `rm -rf`, Stripe `--live`, and MCP actions that write to production (Supabase, Sentry, GitHub, Vercel, Gmail). Silent for everything else. Asks for every call if `jq` is missing. In auto mode, where an «ask» never reaches you, it answers «deny» instead, except a plain `git push` of a branch other than main/master. |
 | `skills/issue/` | `/issue`: turns a short change request into scoped GitHub issues. A repo's own `.claude/skills/issue` takes over when present. |
+| `skills/guardar/` | `/guardar`: saves a session's unfinished work to the project's status memory, one section per branch, so another session can resume it. Replaces `/save`. |
+| `skills/seguir/` | `/seguir`: reads that status in a fresh session, checks it against git and GitHub, and says what comes next. Read-only. Replaces `/continue`. |
 | `install.sh` | Installs the above into `~/.claude` and registers the hook in `~/.claude/settings.json`, and also in `~/.claude/launcher-settings.json` when it exists (cloud sessions keep their hooks there). |
 
 ## Local machine
@@ -78,7 +80,7 @@ Never route around the hook.
 | --- | --- | --- | --- |
 | Working rules | `CLAUDE.md` | `AGENTS.md`: its own rules | `CLAUDE.md`: domain rules and vocabulary |
 | Guard hook | generic rules | `.claude/hooks/`: `dev-login-link --cloud`, `LOAD_WRITE=`, `HOLD_WRITE=` | none of its own |
-| Skills and commands | `/issue` | its own `/issue`, `auditoria-escala`, UI skills, `/serve`, `/unserve` | `/serve`, `/unserve` |
+| Skills and commands | `/issue`, `/guardar`, `/seguir` | its own `/issue`, `auditoria-escala`, UI skills, `/serve`, `/unserve` | `/serve`, `/unserve` |
 | Dev server port | | 3000 | 3100 |
 | Cloud differences | | `docs/claude-environments.md` | «Sesiones en la nube» in `CLAUDE.md` |
 
