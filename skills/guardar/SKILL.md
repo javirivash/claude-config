@@ -24,8 +24,10 @@ yet, goes in its own memory (or into the one that already covers the topic), nev
 
 ## 3. Update the status
 
-Each project has **one** status memory: the one named `*status*`, or a new `project-status` of type
-`project`. Every session shares it, with one section per piece of unfinished work:
+Each project has **one** status memory: the `project` memory that tracks its live work, usually named
+`project-status` or `<project>-status`. Others may have "status" in their name; go by what they hold.
+If there is none, create `project-status`. Every session shares it, with one section per piece of
+unfinished work:
 
 ```markdown
 description: "Next: <the single next step, with its issue number> · saved <YYYY-MM-DD HH:MM>"
@@ -46,11 +48,13 @@ Saved <YYYY-MM-DD HH:MM> · worktree <path> · session ${CLAUDE_SESSION_ID}
 - **The description matters most.** New sessions usually see it without opening the memory, often cut
   short, so the next step comes first. `Next` and the description speak for the whole project: if
   another session's next step is still valid and comes first, keep it and list yours after it.
-- **Your section** is the one with this session's id, or the one this session resumed. Replace it
-  whole; if there is none, add one. Leave other sessions' sections as they are.
-- **Take finished sections out.** Typing `/guardar` is the user's request to remove from the status
-  their own replaced section, and any section whose PR is merged and that lists no uncommitted work
-  or open question. Save its lessons first (step 2). Remove nothing else, and never a whole memory.
+- **Your section** is the one with this session's id, the one this session resumed, or the one for the
+  same branch and topic whose work this session carried on. Replace it whole, keeping what is still
+  unfinished in it; if there is none, add one. Leave other sessions' sections as they are.
+- **Take finished sections out.** Asking for this checkpoint is the user's request to remove from the
+  status your replaced section, and any section that is finished now, whatever it said when it was
+  saved: its PR is merged, its worktree is clean or gone, and no question in it is still open. Save
+  its lessons first (step 2). Remove nothing else, and never a whole memory.
 - **Nothing unfinished?** If the work is merged, the tree is clean and the next step has an issue,
   leave no section of yours: update `Next`, the description and the date, and stop. Always keep the
   `## In progress` heading, with `None.` under it when it is empty: `/seguir` tells the format by it.
@@ -60,9 +64,9 @@ Saved <YYYY-MM-DD HH:MM> · worktree <path> · session ${CLAUDE_SESSION_ID}
 
 **Old format.** A status without `## In progress` predates this skill. Put the new sections on top and
 leave the old text below, under `## Older notes`. Turn into sections whatever is still unfinished in
-pending handoffs: files in `handoffs/` (not `handoffs/archive/`), or memories named `handoff-*` not
-marked archived. Then tell the user which handoffs and older notes can go, and remove them only if
-they say so.
+pending handoffs: files in `handoffs/` (not `handoffs/archive/`), or memories named `handoff-*` or
+`handoffs-*`, except `handoffs-archive-*` and those marked archived. Then tell the user which
+handoffs and older notes can go, and remove them only if they say so.
 
 ## Where memory lives
 

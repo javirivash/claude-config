@@ -6,11 +6,12 @@ description: Resume a project in a fresh session. Reads the status memory that /
 Orient a cold session in seconds. Memory is a snapshot from the last `/guardar`: check it before you
 repeat it. **Read-only:** no memory changes, and nothing in git beyond `git fetch`.
 
-1. **Read** the project's status memory (named `*status*`) and the memories that its next step links
-   to. List memories anew first, because the list from session start may be old. If the status has no
+1. **Read** the project's status memory (the `project` memory that tracks its live work, usually
+   `project-status` or `<project>-status`) and the memories that its next step links to. List
+   memories anew first, because the list from session start may be old. If the status has no
    `## In progress` heading it is in the old format: also read pending handoffs (files in `handoffs/`
-   outside `archive/`, or memories named `handoff-*` not marked archived). If there is no status, say
-   so and brief from git and GitHub alone.
+   outside `archive/`, or memories named `handoff-*` or `handoffs-*`, except `handoffs-archive-*` and
+   those marked archived). If there is no status, say so and brief from git and GitHub alone.
 2. **Check** it in one command: `git fetch`, `git status -sb`, `git log --oneline -8`,
    `git stash list`, `git worktree list`, recent PRs in any state, open issues. Then confirm each
    claim you will repeat: is the PR still open, the issue still open, the uncommitted work still in
